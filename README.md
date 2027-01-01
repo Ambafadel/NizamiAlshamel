@@ -1,1 +1,55 @@
-# NizamiAlshamel
+# النظام المتكامل · NizamiAlshamel
+
+نظام إدارة المخزون والمحاسبة لمؤسسة **عمار بافضل**. عربي بالكامل (RTL)، مبني على Flutter وPostgreSQL/Supabase.
+
+## الهوية · Branding
+
+- **الاسم:** النظام المتكامل
+- **الأيقونة:** خلفية بيضاء مع ختم أحمر متشابك بخط طغرائي لعبارة «عمار بافضل»، مرسوم بمتجهات عربية مشكّلة (بلا اعتماد على خط الجهاز).
+- **الألوان:** `#B42318` أحمر الختم، `#7A1410` للعمق، `#FFFFFF` للخلفية.
+- **الخطوط:** `Amiri-Bold` للنصوص العربية و`ReemKufi` للعناوين (ترخيص SIL OFL 1.1 في `assets/fonts/`).
+- **الأصول:** `assets/branding/icon_monogram.svg`، `wordmark.svg`، `app_icon.png`، `play_store_icon.png`، وأيقونات Android التكيّفية وiOS.
+- لإعادة توليد الأصول من الخط: `pip install Pillow uharfbuzz freetype-py && python3 tools/build_branding.py`.
+
+## هيكل التطبيق · App structure
+
+```
+lib/
+  main.dart                       إقلاع Supabase + Directionality(rtl) + الثيم
+  core/config/env.dart            إعدادات الاتصال عبر --dart-define
+  core/theme/app_theme.dart       الهوية البصرية
+  core/i18n/strings.dart          كل النصوص العربية
+  core/i18n/number_input.dart     إدخال رقمي عربي يطابق parse_qty() في القاعدة
+  core/motion/app_motion.dart     حركة 150–220 ms تحترم تقليل الحركة
+  core/router/app_router.dart     مسارات محمية بجلسة Supabase + go_router
+  data/api/stock_api.dart         RPCs الذرّية فقط، بلا كتابة مباشرة للأرصدة
+  data/models/dashboard.dart      نماذج تطابق v_dashboard_kpi / v_alerts / v_stock_summary
+  features/shell/app_shell.dart   تنقل متجاوب RTL (شريط جانبي / سفلي)
+  features/auth/login_page.dart   OTP + بوابة البصمة (MethodChannel)
+  features/dashboard/             مؤشرات وتنبيهات قابلة للنقر
+  features/stock/                 القوائم، الاستلام، التغليف، الصرف، الخلاصه
+android/.../auth/BiometricGate.kt  BiometricPrompt لنظام Android
+```
+
+> **حالة الهيكل:** واجهة التنقل والهوية والربط بالعروض/RPCs جاهزة؛ نماذج إدخال السندات هي هياكل أولية تنتظر ربط حفظ المسودة وواجهات الاختيار من القوائم. التطبيق لم يُبنَ بعد في هذه البيئة (لا يتوفر Flutter SDK هنا).
+
+## تشغيل التطبيق · Running
+
+```bash
+flutter pub get
+flutter run \
+  --dart-define=SUPABASE_URL=https://<project>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<anon-key>
+```
+
+لا تُضمّن `service_role` في التطبيق أبداً؛ كل عمليات الكتابة تمرّ عبر RPCs وRLS.
+
+## قاعدة البيانات والاختبارات · Database & tests
+
+تطبيق الترحيلات بترتيب الأسماء من `supabase/migrations/`، ثم:
+
+```bash
+DATABASE_URL=postgres://... ./scripts/test.sh
+```
+
+يشغّل السكربت 11 ترحيلاً، و13 قسماً لاختبارات الثوابت، و3 حالات رفض مؤجلة عند `commit`، واختبار تزامن لصرفين متزامنين. انظر [قرارات المعمارية](docs/adr/README.md) و[خريطة استيراد Excel](docs/migration/excel-mapping.md).
