@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project if uploaded as zip
+        run: if [ -f nizam-android.zip ]; then unzip -o nizam-android.zip; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: nizam-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk nizam.apk
+          gh release upload apk-latest nizam.apk --clobber || gh release create apk-latest nizam.apk --title "APK" --notes "آخر نسخة" --target "$GITHUB_SHA"
+          echo "رابط التنزيل: https://github.com/$GITHUB_REPOSITORY/releases/download/apk-latest/nizam.apk" >> "$GITHUB_STEP_SUMMARY"
