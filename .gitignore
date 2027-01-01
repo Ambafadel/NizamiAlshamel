@@ -1,0 +1,30 @@
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+*.log
+
+# Android / iOS secrets and local config
+*.jks
+*.keystore
+key.properties
+android/local.properties
+ios/Flutter/*.xcconfig
+DerivedData/
+*.xcuserstate
+
+# Environment & credentials
+.env
+.env.*
+!.env.example
+
+# Python / tooling
+__pycache__/
+*.pyc
+
+# Excel source workbooks (keep fixtures out of git unless explicitly approved)
+*.xlsx
+*.xls

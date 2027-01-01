@@ -496,6 +496,42 @@ select tests.eq(
    where pb.idempotency_key = '88888888-8888-8888-8888-888888888888'),
   250::numeric, 'auto-link allocated exactly the packed quantity');
 
+-- ═════════════════════════════════════════════════════════════════════════
+\echo '── 13. إحكام المنفذ والصلاحيات — hardening (0010) ──'
+-- ═════════════════════════════════════════════════════════════════════════
+-- Act as an ordinary client again. set_config() is available to clients
+-- (PostgREST needs it), so forging the GUCs must NOT help.
+set role app_client;
+do $$
+begin
+  perform set_config('app.stock_balance_owner', 'ledger', true);
+  perform set_config('app.privileged', 'on', true);
+end $$;
+
+select tests.expect_error(
+  format($q$update stock_balances set qty_kg = 999999
+           where stock_key_id = %L and bucket = 'packed'$q$,
+         (select stock_key_id from stock_balances where bucket = 'packed' limit 1)),
+  '42501', 'forging both GUCs still cannot edit the balance cache');
+
+select tests.expect_error(
+  $q$update receive_bonds set notes = 'تلاعب'
+      where idempotency_key = '11111111-1111-1111-1111-111111111111'$q$,
+  '42501', 'forging app.privileged cannot unlock a posted bond');
+
+reset role;
+
+-- JWT claim fallback: PostgREST supplies the user's UUID in request.jwt.claim.sub.
+reset app.actor_id;
+do $$
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+end $$;
+select tests.eq(
+  app_actor()::text,
+  '00000000-0000-0000-0000-000000000002',
+  'app_actor() falls back to the JWT claim');
+
 \o
 \echo ''
 \echo '✅ كل اختبارات الثوابت نجحت — all invariant tests passed'
