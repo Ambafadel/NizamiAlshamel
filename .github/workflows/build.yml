@@ -13,6 +13,14 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sign.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/sign.keystore" >> "$GITHUB_ENV"
+          fi
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: nizam-apk, path: app/build/outputs/apk/debug/app-debug.apk }

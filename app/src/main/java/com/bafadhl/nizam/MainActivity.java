@@ -1,6 +1,13 @@
 package com.bafadhl.nizam;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.CancellationSignal;
+import android.os.SystemClock;
+import android.print.PrintManager;
+import android.view.View;
+import android.view.WindowManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
@@ -18,6 +25,8 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picker;
+    private boolean unlocked, prompting;
+    private long leftAt;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,6 +51,88 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    private boolean locked() {
+        return getPreferences(MODE_PRIVATE).getBoolean("lock", false)
+                && getSystemService(KeyguardManager.class).isDeviceSecure();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 60000) unlocked = false;
+        leftAt = 0;
+        if (locked() && !unlocked) authenticate();
+        else web.setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        leftAt = SystemClock.elapsedRealtime();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void authenticate() {
+        web.setVisibility(View.INVISIBLE);
+        if (prompting) return;
+        prompting = true;
+        new BiometricPrompt.Builder(this)
+                .setTitle("النظام المتكامل")
+                .setSubtitle("أكّد هويتك للمتابعة")
+                .setDeviceCredentialAllowed(true)
+                .build()
+                .authenticate(new CancellationSignal(), getMainExecutor(),
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                prompting = false;
+                                unlocked = true;
+                                web.setVisibility(View.VISIBLE);
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int code, CharSequence message) {
+                                prompting = false;
+                                finish();
+                            }
+                        });
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        web.evaluateJavascript("back()", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
+    }
+
+    @JavascriptInterface
+    public boolean lockEnabled() {
+        return getPreferences(MODE_PRIVATE).getBoolean("lock", false);
+    }
+
+    @JavascriptInterface
+    public boolean setLock(boolean on) {
+        if (on && !getSystemService(KeyguardManager.class).isDeviceSecure()) return false;
+        unlocked = true;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("lock", on).apply();
+        return true;
+    }
+
+    @JavascriptInterface
+    public void share(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, "مشاركة"));
+    }
+
+    @JavascriptInterface
+    public void printPage() {
+        runOnUiThread(() -> getSystemService(PrintManager.class)
+                .print("nizam", web.createPrintDocumentAdapter("nizam"), null));
     }
 
     @Override
