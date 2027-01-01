@@ -39,13 +39,15 @@ async function push(){const all=pending();for(let i=0;i<all.length;i+=300){const
  const map=local();
  for(const r of res){const k=r.col+'/'+r.id,sent=part.find(x=>x.col===r.col&&x.id===r.id);
   if(r.ok)S.base[k]={rev:r.rev,h:sent.h};
+  else if(r.denied){log('⛔ رفض الخادم تغييراً لا تسمح به صلاحيتك: '+k);delete S.base[k];map.delete(k);
+    if(r.rev)apply(r,map);else if(r.col!=='meta')db[r.col]=db[r.col].filter(v=>v.id!==r.id)}
   else{if(!S.base[k])S.base[k]={rev:0,h:sent.base?sent.h:''};apply(r,map)}}
  IDX=null}}
 
 let busy=false,timer;
 function later(){if(!S.token)return;clearTimeout(timer);timer=setTimeout(sync,1500)}
 async function sync(){if(!S.token||busy)return;busy=true;
- try{await pull();await push();await pull();S.status='آخر مزامنة '+new Date().toLocaleTimeString('en-GB')}
+ try{S.role=await call('/rest/v1/rpc/my_role',{});await pull();await push();await pull();S.status='آخر مزامنة '+new Date().toLocaleTimeString('en-GB')}
  catch(e){S.status='تعذّرت المزامنة: '+e.message}
  finally{busy=false;IDX=null;save();saveS();
   /* لا نعيد رسم الشاشة أثناء الإدخال */
@@ -53,7 +55,7 @@ async function sync(){if(!S.token||busy)return;busy=true;
 async function login(){const v=i=>$(i).value.trim();const url=v('su').replace(/\/+$/,''),anon=v('sk'),email=v('se'),password=$('sp').value;
  if(!/^https:\/\/.+/.test(url)||!anon||!email||!password)return toast('أكمل حقول المزامنة (الرابط يبدأ بـ https)');
  if(url!==S.url||email!==S.email){S.base={};S.last=0}
- Object.assign(S,{url,anon,email,token:'',refresh:''});
+ Object.assign(S,{url,anon,email,token:'',refresh:'',role:''});
  try{await session('password',{email,password})}catch(e){return toast('فشل تسجيل الدخول: '+e.message)}
  saveS();document.activeElement.blur();toast('جارٍ المزامنة…');await sync();render();toast(S.status)}
 function logout(){const n=pending().length;if(!confirm(n?`توجد ${n} تغييرات لم ترسل. تسجيل الخروج؟`:'تسجيل الخروج من المزامنة؟'))return;S.token=S.refresh='';S.base={};S.last=0;S.status='';saveS();render()}

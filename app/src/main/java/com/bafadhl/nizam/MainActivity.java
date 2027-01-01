@@ -11,7 +11,9 @@ import android.view.WindowManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
@@ -145,6 +147,20 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface
     public void saveFile(String name, String text, String type) {
+        save(name, text.getBytes(StandardCharsets.UTF_8), type);
+    }
+
+    @JavascriptInterface
+    public void saveBase64(String name, String data, String type) {
+        save(name, Base64.decode(data, Base64.DEFAULT), type);
+    }
+
+    @JavascriptInterface
+    public String device() {
+        return Build.MODEL;
+    }
+
+    private void save(String name, byte[] bytes, String type) {
         String message = "تم الحفظ في مجلد التنزيلات";
         try {
             ContentValues values = new ContentValues();
@@ -153,7 +169,7 @@ public class MainActivity extends Activity {
             values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
             Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.write(bytes);
             }
         } catch (Exception e) {
             message = "تعذّر حفظ الملف";

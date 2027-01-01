@@ -52,6 +52,8 @@ th,td{padding:10px 7px;border-bottom:1px solid var(--line);text-align:right}th{c
 </style></head><body>
 <header id="head"></header><main id="main"></main><nav id="nav"></nav><div id="toast"></div>
 <script src="sync.js"></script>
+<script src="users.js"></script>
+<script src="xlsx.js"></script>
 <script>
 const KEY='nizam1';
 const DEF={co:{name:'اسم المنشأة',desc:'وصف المنشأة (يُعدَّل من الإعدادات)',logo:''},
@@ -69,7 +71,7 @@ const sum=(a,f)=>r3(a.reduce((t,x)=>t+f(x),0));
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const key=x=>[x.item,x.size,x.pack].join('_');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('تعذّر الحفظ: الذاكرة ممتلئة');return false}}
-function log(t){db.log.unshift({at:new Date().toLocaleString('en-GB'),t});db.log.length=Math.min(db.log.length,500)}
+function log(t){db.log.unshift({at:new Date().toLocaleString('en-GB'),t:t+' — '+actor()});db.log.length=Math.min(db.log.length,500)}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',3200)}
 
 /* الحسابات (مطابقة لملف الإكسل) — فهرس يُعاد بناؤه بعد كل تغيير */
@@ -80,7 +82,9 @@ function idx(){if(IDX)return IDX;const K=new Map(),U=new Map();
  db.rec.forEach(r=>g(r).rec+=r.qty);
  db.pak.forEach(p=>{g(p).pak+=p.qty;p.links.forEach(l=>U.set(l.id,(U.get(l.id)||0)+l.q))});
  db.out.forEach(o=>{const a=g(o);a.out+=o.qty;if(o.src==='الطازج')a.fresh+=o.qty;else a.packedOut+=o.qty});
- return IDX={K,U}}
+ const T=new Map(),C=new Map(),run=new Map();for(const t of ['rec','pak','out'])db[t].forEach(x=>T.set(x.no,(T.get(x.no)||0)+x.qty));
+ db.pak.forEach(p=>{const k=key(p),v=(run.get(k)||0)+p.qty;run.set(k,v);C.set(p.id,v)});
+ return IDX={K,U,T,C}}
 const agg=k=>idx().K.get(k)||{rec:0,pak:0,out:0,fresh:0,packedOut:0,open:0,openRaw:0};
 const used=id=>r3(idx().U.get(id)||0);
 const left=r=>r3(r.qty-used(r.id));
@@ -108,21 +112,23 @@ const qtyF=()=>field('الكمية (كغ)','<input type="number" id="qty" min="0
 const read=()=>({id:Date.now()+''+Math.random(),date:$('date').value,item:$('item').value,size:$('size').value,pack:$('pack').value,qty:r3(+($('qty')?.value||0))});
 const valid=x=>x.date&&x.item&&x.size&&x.pack&&x.qty>0||(toast('أكمل الحقول وأدخل كمية صحيحة'),false);
 const item=(type,x,extra)=>`<div class="card item"><div class="row"><b>${x.no} · ${esc(x.item)}</b><span class="tag">${x.date}</span></div>
- <div class="k">${esc(x.size)} | ${esc(x.pack)}</div><div class="row"><b class="qty">${fmt(x.qty)} كغ</b><span><button class="alt" onclick="edit('${type}','${x.id}')">تعديل</button> <button class="del" onclick="del('${type}','${x.id}')">حذف</button></span></div>${extra}</div>`;
+ <div class="k">${esc(x.size)} | ${esc(x.pack)}</div><div class="row"><b class="qty">${fmt(x.qty)} كغ</b><span ${can('all')?'':'hidden'}><button class="alt" onclick="edit('${type}','${x.id}')">تعديل</button> <button class="del" onclick="del('${type}','${x.id}')">حذف</button></span></div><div class="k">إجمالي السند ${x.no}: ${fmt(idx().T.get(x.no))} كغ</div>${extra}</div>`;
 
 function head(){const c=db.co;$('head').innerHTML=(c.logo?`<img src="${esc(c.logo)}">`:'')+`<div><h1>${esc(c.name)}</h1><p>${esc(c.desc)}</p></div>`}
 let find='',ed=null;
 const shown=t=>{const w=find.toLowerCase().split(/\s+/);return [...db[t]].reverse().filter(x=>{const s=[x.no,x.date,key(x),x.sup,x.party,x.note].join(' ').toLowerCase();return w.every(v=>s.includes(v))}).slice(0,60)};
 const searchBox=()=>`<input placeholder="🔎 بحث في السندات (يظهر أحدث 60) ثم اضغط إدخال" value="${esc(find)}" onchange="find=this.value.trim();render()">`;
-let formOpen=false,last={};
-function go(t){tab=t;find='';ed=null;formOpen=false;render(true);scrollTo(0,0)}
-function render(enter){head();
+let formOpen=false,last={},cont=null,more=false;
+function go(t){tab=t;find='';ed=null;formOpen=false;cont=null;render(true);scrollTo(0,0)}
+function render(enter){if(gate())return;head();
  $('nav').innerHTML=TABS.map(([id,i,n])=>`<button class="${id===tab?'on':''}" onclick="go('${id}')">${i}${n}</button>`).join('');
  const m=$('main');m.className='';m.innerHTML=V[tab]();if(enter){m.offsetHeight;m.className='enter'}
- if(['rec','pak','out'].includes(tab)){const f=m.querySelector('.card');
+ if(['rec','pak','out'].includes(tab)&&!can(tab))m.querySelector('.card').hidden=true;
+ else if(['rec','pak','out'].includes(tab)){const f=m.querySelector('.card');
   if(ed)f.classList.add('open');else{for(const[k,v]of Object.entries(last)){const el=$(k);if(el&&(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===v)))el.value=v}
-   f.hidden=!formOpen;if(formOpen)f.classList.add('open');
-   f.insertAdjacentHTML('beforebegin',`<button class="new" onclick="formOpen=!formOpen;render()">${formOpen?'✕ إغلاق النموذج':'＋ سند جديد'}</button>`)}}
+   f.hidden=!formOpen;if(formOpen){f.classList.add('open');f.querySelector('.full').insertAdjacentHTML('afterend','<button class="full alt" onclick="addMore()">حفظ + صنف آخر بنفس السند</button>')}
+   if(cont)f.querySelector('h2').textContent='إضافة صنف إلى السند '+cont.no;
+   f.insertAdjacentHTML('beforebegin',`<button class="new" onclick="formOpen=!formOpen;cont=null;render()">${formOpen?'✕ إغلاق النموذج':'＋ سند جديد'}</button>`)}}
  if(ed)fill();
  if(tab==='pak')preview();if(tab==='out')avail();if(tab==='sum')filter();fixDir($('main'));if(enter&&tab==='home')countUp()}
 /* يمنع انعكاس الأحجام مثل 1_2 داخل النص العربي */
@@ -175,14 +181,14 @@ pak(){return `<div class="card"><h2>سند تغليف ومطابقة</h2>${commo
  ${field('الربط','<select id="mode"><option value="a">تلقائي (الأقدم أولاً)</option><option value="m">يدوي (حتى 5 سندات)</option></select>')}<div id="pick"></div><div id="match"></div>
  ${field('ملاحظات','<input id="note">')}<button class="full" onclick="addPak()">حفظ السند</button></div>
  ${searchBox()}
- ${shown('pak').map(p=>item('pak',p,`<div class="k">الاستلام: ${p.links.map(l=>(db.rec.find(r=>r.id===l.id)||{}).no+' ('+fmt(l.q)+')').join('، ')||esc(p.ref||'—')}${p.extra>0?' · زيادة '+fmt(p.extra):''} ${esc(p.note)}</div>`)).join('')}`},
+ ${shown('pak').map(p=>item('pak',p,`<div class="k">الاستلام: ${p.links.map(l=>(db.rec.find(r=>r.id===l.id)||{}).no+' ('+fmt(l.q)+')').join('، ')||esc(p.ref||'—')}<br>الزيادة: ${fmt(p.extra||0)} · النقص (المتبقي في السندات المرتبطة): ${fmt(sum(p.links,l=>{const r=db.rec.find(v=>v.id===l.id);return r?Math.max(0,left(r)):0}))} · تراكمي المغلف للصنف: ${fmt(idx().C.get(p.id))}<br> ${esc(p.note)}</div>`)).join('')}`},
 out(){return `<div class="card"><h2>سند صرف</h2>${field('الجهة',`<input id="party" list="pl" placeholder="عميل / حاوية تصدير / سوق محلي"><datalist id="pl">${opts(db.lists.parties)}</datalist>`)}
  ${field('مصدر الصرف','<select id="src"><option>المغلف</option><option>الطازج</option></select>')}${common()}<div class="card" id="av"></div>${qtyF()}${field('ملاحظات','<input id="note">')}<button class="full" onclick="addOut()">حفظ السند</button></div>
  ${searchBox()}
  ${shown('out').map(o=>item('out',o,`<div class="k">${esc(o.party)} · ${esc(o.src)} ${o.over?'· ⚠️ تجاوز الرصيد':''} ${esc(o.note)}</div>`)).join('')}`},
 sum(){return `<input id="q" placeholder="🔎 بحث: صنف أو حجم أو عبوة (كلمات متعددة)" oninput="filter()"><div class="row"><div style="flex:1">${field('من تاريخ','<input type="date" id="from" onchange="filter()">')}</div><div style="flex:1">${field('إلى تاريخ','<input type="date" id="to" onchange="filter()">')}</div></div><div class="card scroll" id="tbl" style="margin-top:10px"></div>
- <button class="full" onclick="csv()">تصدير إلى Excel (CSV)</button><button class="full alt" onclick="printPage()">طباعة / حفظ PDF</button><button class="full alt" onclick="share()">مشاركة عبر واتساب</button>`},
-set(){return `<div class="card"><h2>المظهر والأمان</h2><button class="full alt" onclick="theme()">تبديل الوضع الليلي / النهاري</button>${window.Android?`<div class="row" style="margin-top:14px"><span>قفل التطبيق بالبصمة أو رمز الهاتف</span><input type="checkbox" ${Android.lockEnabled()?'checked':''} onchange="if(!Android.setLock(this.checked)){this.checked=false;toast('فعّل قفل الشاشة في الهاتف أولاً')}"></div>`:''}</div>
+ <button class="full" onclick="xlsx()">تصدير ملف Excel</button><button class="full alt" onclick="csv()">تصدير CSV</button><button class="full alt" onclick="printPage()">طباعة / حفظ PDF</button><button class="full alt" onclick="share()">مشاركة عبر واتساب</button>`},
+set(){if(!can('all'))return `<div class="card"><button class="full alt" onclick="theme()">تبديل الوضع الليلي / النهاري</button></div>${userCard()}${syncCard()}`;return `${userCard()}<div class="card"><h2>المظهر والأمان</h2><button class="full alt" onclick="theme()">تبديل الوضع الليلي / النهاري</button>${window.Android?`<div class="row" style="margin-top:14px"><span>قفل التطبيق بالبصمة أو رمز الهاتف</span><input type="checkbox" ${Android.lockEnabled()?'checked':''} onchange="if(!Android.setLock(this.checked)){this.checked=false;toast('فعّل قفل الشاشة في الهاتف أولاً')}"></div>`:''}</div>
  <div class="card"><h2>بيانات المنشأة</h2>${field('الاسم',`<input id="cn" value="${esc(db.co.name)}">`)}${field('الوصف',`<input id="cd" value="${esc(db.co.desc)}">`)}${field('الشعار','<input type="file" id="cl" accept="image/*" onchange="logo(this)">')}<button class="full" onclick="saveCo()">حفظ</button></div>
  ${Object.keys(NAMES).map(l=>`<div class="card"><h2>${NAMES[l]}</h2><div>${db.lists[l].map((x,i)=>`<span class="tag" onclick="rm('${l}',${i})">${esc(x)} ✕</span> `).join('')}</div><div class="row" style="margin-top:9px"><input id="n_${l}"><button onclick="addL('${l}')">إضافة</button></div></div>`).join('')}
  <div class="card"><h2>الرصيد الافتتاحي</h2><div class="k">الكمية الموجودة قبل أول حركة مسجلة. الحفظ لنفس الصنف والحجم والعبوة يستبدل السابق.</div>${common()}${field('مغلف (كغ)','<input type="number" id="ob" min="0" step="any">')}${field('خام (كغ)','<input type="number" id="or" min="0" step="any">')}<button class="full" onclick="addOpen()">حفظ الرصيد</button>
@@ -197,7 +203,7 @@ const oldRec=()=>ed&&db[ed.t].find(x=>x.id===ed.id);
 /* تنفيذ دالة مع استبعاد السند الجاري تعديله من الحسابات */
 function without(fn){const o=oldRec();if(!o)return fn();const a=db[ed.t],i=a.indexOf(o);a.splice(i,1);IDX=null;
  try{return fn()}finally{a.splice(i,0,o);IDX=null}}
-function edit(t,id){ed={t,id};formOpen=false;render();scrollTo(0,0)}
+function edit(t,id){if(deny('all'))return;ed={t,id};formOpen=false;render();scrollTo(0,0)}
 function fill(){const o=oldRec();if(!o)return ed=null;
  const put=(f,v)=>{const el=$(f);if(!el)return;if(el.tagName==='SELECT'&&![...el.options].some(x=>x.value===v))el.add(new Option(v||'— اختر —',v));el.value=v??''};
  ['date','item','size','pack','qty','sup','party','src','note'].forEach(f=>{if(f in o)put(f,o[f])});
@@ -207,8 +213,10 @@ function fill(){const o=oldRec();if(!o)return ed=null;
 const nextNo=p=>p+'-'+String(++db.seq[p]).padStart(4,'0')+(S.token?'-'+S.dev:'');
 function put(t,x){const o=oldRec();last={item:x.item,size:x.size,pack:x.pack,...(t==='rec'?{sup:x.sup}:t==='out'?{party:x.party,src:x.src}:{})};if(o){const i=db[t].indexOf(o);db[t][i]={...o,...x,id:o.id,no:o.no};
   const brief=v=>`${v.date||'بلا تاريخ'} ${key(v)} ${v.qty}`;ed=null;commit(`تعديل ${o.no}: ${brief(o)} ← ${brief(x)}`)}
- else{x.no=nextNo({rec:'R',pak:'P',out:'O'}[t]);db[t].push(x);commit('حفظ '+x.no)}}
-function addRec(){const x=read();if(!valid(x))return;x.sup=$('sup').value.trim();const o=oldRec();
+ else{x.no=cont&&cont.t===t?cont.no:nextNo({rec:'R',pak:'P',out:'O'}[t]);db[t].push(x);
+  if(more){cont={t,no:x.no};formOpen=true}else{cont=null;formOpen=false}more=false;commit('حفظ '+x.no+' · '+key(x))}}
+function addMore(){more=true;({rec:addRec,pak:addPak,out:addOut})[tab]();more=false}
+function addRec(){if(deny('rec'))return;const x=read();if(!valid(x))return;x.sup=$('sup').value.trim();const o=oldRec();
  if(o){const u=used(o.id);if(u>0&&(key(x)!==key(o)||x.qty<u))return toast(`مرتبط بتغليف ${fmt(u)} كغ: لا يمكن تغيير الصنف أو إنقاص الكمية عنه`);
   const k=key(o),after=raw(k)-o.qty+(key(x)===k?x.qty:0);if(agg(k).fresh>0&&after<0&&after<raw(k))return toast('لا يمكن: صُرف من هذا المخزون')}
  if(x.sup&&!db.lists.suppliers.includes(x.sup))db.lists.suppliers.push(x.sup);put('rec',x)}
@@ -224,19 +232,20 @@ function previewNow(){const k=key({item:$('item').value,size:$('size').value,pac
 document.addEventListener('input',e=>{if(tab==='pak'&&e.target.closest('#main'))preview();if(tab==='out'&&e.target.closest('#main'))avail()});
 /* لا يسمح أن يصبح المغلف أقل مما صُرف */
 function breaks(o,x){const k=key(o),after=r3(packed(k)-o.qty+(key(x)===k?x.qty:0));return after<0&&after<packed(k)}
-function addPak(){const x=read();if(!valid(x))return;const o=oldRec();if(o&&breaks(o,x))return toast('لا يمكن: صُرف من هذا المغلف');const a=preview();
+function addPak(){if(deny('pak'))return;const x=read();if(!valid(x))return;const o=oldRec();if(o&&breaks(o,x))return toast('لا يمكن: صُرف من هذا المغلف');const a=preview();
+ if(a.extra>0&&!can('all'))return toast(`الكمية تزيد ${fmt(a.extra)} كغ عن المستلم، ويلزم المدير`);
  if(a.extra>0&&!confirm(`الكمية تزيد ${fmt(a.extra)} كغ عن المستلم. حفظ بصلاحية المدير؟`))return;
  x.links=a.links;x.extra=a.extra;x.note=$('note').value;put('pak',x)}
 const stockOf=(src,k)=>src==='المغلف'?packed(k):raw(k);
 function avail(){without(availNow)}
 function availNow(){const k=key({item:$('item').value,size:$('size').value,pack:$('pack').value});$('av').innerHTML=`الرصيد المتاح: <b>${fmt(stockOf($('src').value,k))} كغ</b>`}
-function addOut(){const x=read();if(!valid(x))return;x.src=$('src').value;x.party=$('party').value.trim();if(!x.party)return toast('أدخل الجهة');
- x.over=false;const s=without(()=>stockOf(x.src,key(x)));if(x.qty>s){if(!confirm(`الرصيد المتاح ${fmt(s)} كغ فقط. تجاوزه بصلاحية المدير؟`))return;x.over=true}
+function addOut(){if(deny('out'))return;const x=read();if(!valid(x))return;x.src=$('src').value;x.party=$('party').value.trim();if(!x.party)return toast('أدخل الجهة');
+ x.over=false;const s=without(()=>stockOf(x.src,key(x)));if(x.qty>s){if(!can('all'))return toast(`الرصيد المتاح ${fmt(s)} كغ، والتجاوز للمدير فقط`);if(!confirm(`الرصيد المتاح ${fmt(s)} كغ فقط. تجاوزه بصلاحية المدير؟`))return;x.over=true}
  x.note=$('note').value;if(!db.lists.parties.includes(x.party))db.lists.parties.push(x.party);put('out',x)}
-function addOpen(){const x={...read(),qty:r3(+$('ob').value),raw:r3(+$('or').value)};if(!(x.date&&x.item&&x.size&&x.pack&&x.qty>=0&&x.raw>=0&&x.qty+x.raw>0))return toast('أكمل الحقول وأدخل كمية');
+function addOpen(){if(deny('all'))return;const x={...read(),qty:r3(+$('ob').value),raw:r3(+$('or').value)};if(!(x.date&&x.item&&x.size&&x.pack&&x.qty>=0&&x.raw>=0&&x.qty+x.raw>0))return toast('أكمل الحقول وأدخل كمية');
  const old=db.open.find(o=>key(o)===key(x));if(old)x.id=old.id;db.open=db.open.filter(o=>o!==old);db.open.push(x);commit(`رصيد افتتاحي ${key(x)}: ${x.qty}/${x.raw}`)}
-function delOpen(id){const x=db.open.find(o=>o.id===id);if(confirm('حذف الرصيد الافتتاحي؟')){db.open=db.open.filter(o=>o!==x);commit('حذف رصيد افتتاحي '+key(x))}}
-function del(t,id){const x=db[t].find(v=>v.id===id);
+function delOpen(id){if(deny('all'))return;const x=db.open.find(o=>o.id===id);if(confirm('حذف الرصيد الافتتاحي؟')){db.open=db.open.filter(o=>o!==x);commit('حذف رصيد افتتاحي '+key(x))}}
+function del(t,id){if(deny('all'))return;const x=db[t].find(v=>v.id===id);
  if(t==='rec'&&used(id)>0)return toast('السند مرتبط بتغليف، احذف سند التغليف أولاً');
  if(t==='rec'&&agg(key(x)).fresh>0&&raw(key(x))<x.qty)return toast('لا يمكن الحذف: صُرف من هذا المخزون');
  if(t==='pak'&&packed(key(x))<x.qty)return toast('لا يمكن الحذف: صُرف من هذا المغلف');
@@ -255,16 +264,16 @@ function download(name,text,type){if(window.Android)return Android.saveFile(name
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 const cell=v=>{let s=String(v);if(typeof v==='string'&&/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 function csv(){const[h,r]=filtered();download('summary-'+today()+'.csv','\ufeff'+[h,...r].map(r=>r.map(cell).join(',')).join('\n'),'text/csv')}
-function backup(){download('nizam-backup-'+today()+'.json',JSON.stringify(db),'application/json')}
+function backup(){if(deny('all'))return;download('nizam-backup-'+today()+'.json',JSON.stringify(db),'application/json')}
 const okRec=(c,x)=>!!x&&/^[\d.]+$/.test(x.id)&&/^(\d{4}-\d\d-\d\d)?$/.test(x.date)&&typeof x.qty==='number'&&(c==='open'?typeof x.raw==='number':/^[RPO]-\d+(-\d+)?$/.test(x.no))&&(c!=='pak'||Array.isArray(x.links));
-function restore(el){const f=el.files[0];if(!f)return;if(S.token){el.value='';return toast('سجّل الخروج من المزامنة قبل الاستعادة')}
+function restore(el){if(deny('all'))return;const f=el.files[0];if(!f)return;if(S.token){el.value='';return toast('سجّل الخروج من المزامنة قبل الاستعادة')}
  f.text().then(t=>{try{const d=JSON.parse(t);d.open=d.open||[];
  if(!(d.co&&d.lists&&d.seq&&Array.isArray(d.log)&&['rec','pak','out','open'].every(c=>d[c].every(x=>okRec(c,x)))))throw 0;
  if(confirm('استبدال كل البيانات الحالية بالنسخة؟')){db=d;IDX=null;commit('استعادة نسخة احتياطية')}}catch(e){toast('ملف غير صالح')}})}
-function saveCo(){db.co.name=$('cn').value;db.co.desc=$('cd').value;commit('تحديث بيانات المنشأة')}
-function logo(el){const f=el.files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,256/Math.max(i.width,i.height));c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);db.co.logo=c.toDataURL();URL.revokeObjectURL(i.src);commit('تحديث الشعار')};i.src=URL.createObjectURL(f)}
-function addL(l){const v=$('n_'+l).value.trim();if(!v||db.lists[l].includes(v))return toast('فارغ أو مكرر');db.lists[l].push(v);commit('إضافة '+v)}
-function rm(l,i){const v=db.lists[l][i];if(confirm('إزالة "'+v+'" من القائمة؟')){db.lists[l].splice(i,1);commit('إزالة '+v)}}
+function saveCo(){if(deny('all'))return;db.co.name=$('cn').value;db.co.desc=$('cd').value;commit('تحديث بيانات المنشأة')}
+function logo(el){if(deny('all'))return;const f=el.files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,256/Math.max(i.width,i.height));c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);db.co.logo=c.toDataURL();URL.revokeObjectURL(i.src);commit('تحديث الشعار')};i.src=URL.createObjectURL(f)}
+function addL(l){if(deny('all'))return;const v=$('n_'+l).value.trim();if(!v||db.lists[l].includes(v))return toast('فارغ أو مكرر');db.lists[l].push(v);commit('إضافة '+v)}
+function rm(l,i){if(deny('all'))return;const v=db.lists[l][i];if(confirm('إزالة "'+v+'" من القائمة؟')){db.lists[l].splice(i,1);commit('إزالة '+v)}}
 document.documentElement.dataset.theme=localStorage.getItem('nizam-theme')||'light';
 render(true);later();
 </script></body></html>
