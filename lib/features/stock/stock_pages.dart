@@ -898,7 +898,7 @@ class _PackagingPageState extends State<PackagingPage> {
           decoration: const InputDecoration(labelText: S.note),
         ),
         const SizedBox(height: 12),
-        const Align(
+        Align(
           alignment: Alignment.centerRight,
           child: StatusChip.fromPackagingState('partial'),
         ),

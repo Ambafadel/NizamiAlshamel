@@ -41,7 +41,10 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        # سكربت صغير يحوّل مخرجات dart analyze (machine) إلى تنبيهات GitHub
+        # مرئية في واجهة التشغيل، مع نفس سياسة flutter analyze:
+        # التحذيرات والمعلومات غير قاتلة، والأخطاء فقط تُسقط البناء.
+        run: python3 tools/ci_analyze.py
 
       - name: Test
         run: flutter test
