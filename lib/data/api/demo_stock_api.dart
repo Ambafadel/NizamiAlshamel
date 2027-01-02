@@ -181,12 +181,6 @@ class DemoStockApi implements StockApi {
 
   String _nextId(String kind) {
     _counter++;
-    final prefix = switch (kind) {
-      'receive' => 'R',
-      'packaging' => 'P',
-      'dispatch' => 'D',
-      _ => 'B',
-    };
     final year = DateTime.now().year;
     return 'demo-$kind-$year-${_counter.toString().padLeft(5, '0')}';
   }

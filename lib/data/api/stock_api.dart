@@ -394,7 +394,7 @@ class SupabaseStockApi implements StockApi {
     return rows.map((r) {
       final m = Map<String, dynamic>.from(r as Map);
       final lines = (m[lineTable] as List?) ?? const [];
-      var qty = num.zero;
+      num qty = 0;
       var title = '';
       if (lines.isNotEmpty) {
         final first = Map<String, dynamic>.from(lines.first as Map);
