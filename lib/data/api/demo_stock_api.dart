@@ -22,10 +22,12 @@ class DemoStockApi implements StockApi {
   static const _storageKey = 'nizam_demo_v2';
 
   bool _loaded = false;
+  // قوائم البذرة const في المصدر (غير قابلة للإضافة)؛ ننسخها هنا لتكون
+  // قابلة للنمو عند إضافة أسماء جديدة من شاشة القوائم.
   final Map<String, List<ListEntry>> _lists = {
-    'items': _seedItems(),
-    'sizes': _seedSizes(),
-    'packages': _seedPackages(),
+    'items': List<ListEntry>.of(_seedItems()),
+    'sizes': List<ListEntry>.of(_seedSizes()),
+    'packages': List<ListEntry>.of(_seedPackages()),
   };
   final List<BondDraft> _bonds = [];
   final Map<String, _DemoStock> _stock = {};
