@@ -52,10 +52,10 @@ jobs:
       # الـAPK المنشور تجريبي مستقل: DEMO_MODE=true يجعله يعمل فور
       # التثبيت على الهاتف دون خادم (بيانات محلية محفوظة على الجهاز).
       - name: Build Android APK (release, demo mode)
-        run: flutter build apk --release --dart-define=DEMO_MODE=true
+        run: python3 tools/ci_build.py flutter build apk --release --dart-define=DEMO_MODE=true
 
       - name: Build Web (release, demo mode)
-        run: flutter build web --release --dart-define=DEMO_MODE=true
+        run: python3 tools/ci_build.py flutter build web --release --dart-define=DEMO_MODE=true
 
       - name: Prepare release assets
         run: |
