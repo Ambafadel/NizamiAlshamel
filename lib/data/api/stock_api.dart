@@ -252,7 +252,12 @@ class SupabaseStockApi implements StockApi {
         DateTime.now().microsecondsSinceEpoch ^
         (_actorId.hashCode.abs() << 7) ^
         (_idempotencyCounter * 2654435761);
-    final hex = (seed & 0xFFFFFFFFFFFFFFFF).toUnsigned(64).toRadixString(16).padLeft(16, '0');
+    // لا نستخدم ثابت 64-بت: مترجم الويب (dart2js) يرفض أي literal أكبر
+    // من دقة JavaScript. نركّب السداسي عشري من نصفين 32-بت آمنين.
+    final lo = seed & 0xFFFFFFFF;
+    final hi = (seed >> 32) & 0xFFFFFFFF;
+    final hex =
+        hi.toRadixString(16).padLeft(8, '0') + lo.toRadixString(16).padLeft(8, '0');
     final part1 = hex.substring(0, 8);
     final part2 = hex.substring(8, 12);
     final part3 = '4${hex.substring(13, 16)}';
