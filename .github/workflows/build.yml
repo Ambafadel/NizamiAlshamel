@@ -47,7 +47,7 @@ jobs:
         run: python3 tools/ci_analyze.py
 
       - name: Test
-        run: flutter test
+        run: python3 tools/ci_test.py
 
       # الـAPK المنشور تجريبي مستقل: DEMO_MODE=true يجعله يعمل فور
       # التثبيت على الهاتف دون خادم (بيانات محلية محفوظة على الجهاز).

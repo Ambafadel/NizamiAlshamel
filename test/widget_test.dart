@@ -73,8 +73,8 @@ void main() {
         packageCode: 'جونية',
         qtyKg: '999999',
       );
-      expect(
-        () => api.postDispatchBond(id, 'demo'),
+      await expectLater(
+        api.postDispatchBond(id, 'demo'),
         throwsA(isA<ApiException>()),
       );
     });
@@ -84,8 +84,8 @@ void main() {
       final items = await api.listEntries('items');
       expect(items.map((e) => e.code), contains('FT'));
       await api.addListEntry('items', 'XX', 'صنف تجريبي');
-      expect(
-        () => api.addListEntry('items', 'XX', 'صنف تجريبي آخر'),
+      await expectLater(
+        api.addListEntry('items', 'XX', 'صنف تجريبي آخر'),
         throwsA(isA<ApiException>()),
       );
     });
