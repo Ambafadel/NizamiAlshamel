@@ -61,4 +61,25 @@ abstract final class S {
   static const String useBiometric = 'الدخول بالبصمة';
   static const String biometricUnavailable = 'البصمة غير متاحة على هذا الجهاز';
   static const String offlineBanner = 'لا يوجد اتصال — العرض للقراءة فقط';
+
+  // الوضع التجريبي والتنزيل
+  static const String demoBanner =
+      'الوضع التجريبي: تعمل بيانات محلية على هذا الجهاز فقط، '
+      'وستُرحَّل إلى الخادم عند ربط Supabase.';
+  static const String demoModeChip = 'تجريبي';
+  static const String demoLogin = 'الدخول المباشر (تجريبي)';
+  static const String demoOtpHint = 'للتجربة: أدخل أي رمز من ٤ خانات فأكثر';
+
+  // القوائم والسندات
+  static const String addEntry = 'إضافة';
+  static const String code = 'الرمز';
+  static const String nameAr = 'الاسم العربي';
+  static const String recentBonds = 'السندات الأخيرة';
+  static const String noBonds = 'لا توجد سندات بعد — احفظ أول مسودة من النموذج أعلاه';
+  static const String bondSaved = 'حُفظ السند';
+  static const String bondPosted = 'تم ترحيل السند بنجاح';
+  static const String linkedOk = 'تم الربط التلقائي بالاستلامات';
+  static const String chooseFromList = 'اختر من القائمة';
+  static const String customer = 'عميل';
+  static const String destinationKind = 'جهة / وجهة تصدير';
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/env.dart';
 import '../../core/i18n/number_input.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -67,6 +68,20 @@ class _DashboardPageState extends State<DashboardPage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (Env.isDemo) ...[
+                  const Card(
+                    color: AppColors.brandTint,
+                    child: Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Row(children: [
+                        Icon(Icons.science_outlined, color: AppColors.brandDark),
+                        SizedBox(width: 10),
+                        Expanded(child: Text(S.demoBanner)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 GridView.count(
                   crossAxisCount: MediaQuery.sizeOf(context).width >= 900 ? 4 : 2,
                   shrinkWrap: true,

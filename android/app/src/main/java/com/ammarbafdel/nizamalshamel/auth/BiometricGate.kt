@@ -4,7 +4,8 @@ import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
-import io.flutter.embedding.android.FlutterActivity
+import androidx.fragment.app.FragmentActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -17,7 +18,7 @@ class BiometricGate {
     companion object {
         private const val CHANNEL = "nizam/biometric"
 
-        fun register(engine: FlutterEngine, activity: FlutterActivity) {
+        fun register(engine: FlutterEngine, activity: FlutterFragmentActivity) {
             MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
                 .setMethodCallHandler { call, result ->
                     when (call.method) {
@@ -27,7 +28,7 @@ class BiometricGate {
                 }
         }
 
-        private fun authenticate(activity: FlutterActivity, result: MethodChannel.Result) {
+        private fun authenticate(activity: FragmentActivity, result: MethodChannel.Result) {
             val manager = BiometricManager.from(activity)
             val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
             when (manager.canAuthenticate(authenticators)) {

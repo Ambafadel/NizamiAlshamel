@@ -31,15 +31,37 @@ lib/
 android/.../auth/BiometricGate.kt  BiometricPrompt لنظام Android
 ```
 
-> **حالة الهيكل:** واجهة التنقل والهوية والربط بالعروض/RPCs جاهزة؛ نماذج إدخال السندات هي هياكل أولية تنتظر ربط حفظ المسودة وواجهات الاختيار من القوائم. التطبيق لم يُبنَ بعد في هذه البيئة (لا يتوفر Flutter SDK هنا).
+> **حالة الهيكل (مكتملة):** نماذج إدخال السندات (استلام/تغليف/صرف) مرتبطة الآن بحفظ المسودات والاختيار من القوائم، مع ترحيل وربط تلقائي في كلٍّ من الوضع الحقيقي (Supabase RPCs) والوضع التجريبي المحلي. البناء الكامل (APK + Web) يتم آلياً عبر GitHub Actions عند كل دفع (انظر `.github/workflows/build.yml`)، فينشر Release جاهزاً للتنزيل المباشر.
+
+## ⬇️ التنزيل · Download
+
+أحدث نسخة جاهزة للتثبيت والتجربة الفورية:
+
+- **Android (APK):** ‏[`NizamAlshamel-0.2.0.apk`](https://github.com/Ambafadel/NizamiAlshamel/releases/latest/download/NizamAlshamel-0.2.0.apk) — حمّله على هاتف Android وثبّته (قد يطلب الهاتف السماح بالتثبيت من مصادر خارجية).
+- **Web (ZIP):** ‏[`NizamAlshamel-0.2.0-web.zip`](https://github.com/Ambafadel/NizamiAlshamel/releases/latest/download/NizamAlshamel-0.2.0-web.zip) — فكّه على أي خادم استاتيكي وافتح `index.html`.
+- **صفحة كل الإصدارات:** https://github.com/Ambafadel/NizamiAlshamel/releases/latest
+
+هذه النسخ بُنيت بوضع `DEMO_MODE=true`: **تعمل فور التثبيت دون أي خادم** — القوائم والسندات (حفظ مسودة ثم ترحيل) والمؤشرات والخلاصة كلها فعّالة محلياً، وبيانات التجربة محفوظة على الجهاز نفسه (تختفي بمسح بيانات التطبيق). الدخول: زر «الدخول المباشر (تجريبي)»، أو أي رمز تحقق من ٤ خانات فأكثر.
 
 ## تشغيل التطبيق · Running
 
 ```bash
+# الوضع التجريبي المحلي (يعمل دون أي خادم — مناسب للتجربة والتنزيل)
 flutter pub get
+flutter run --dart-define=DEMO_MODE=true
+
+# الوضع الحقيقي المربوط بـ Supabase
 flutter run \
   --dart-define=SUPABASE_URL=https://<project>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon-key>
+```
+
+بناء نسخ التنزيل يدوياً (نفس ما يفعله GitHub Actions):
+
+```bash
+flutter build apk --release --dart-define=DEMO_MODE=true   # build/app/outputs/flutter-apk/app-release.apk
+flutter build web --release --dart-define=DEMO_MODE=true   # build/web
+flutter test
 ```
 
 لا تُضمّن `service_role` في التطبيق أبداً؛ كل عمليات الكتابة تمرّ عبر RPCs وRLS.

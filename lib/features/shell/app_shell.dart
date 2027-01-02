@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/env.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/session/app_session.dart';
 import '../../core/theme/app_theme.dart';
 
 class NavDestination {
@@ -39,7 +40,7 @@ class AppShell extends StatelessWidget {
   }
 
   Future<void> _signOut(BuildContext context) async {
-    await Supabase.instance.client.auth.signOut();
+    await AppSession.signOut();
     if (context.mounted) context.go('/login');
   }
 
@@ -61,6 +62,19 @@ class AppShell extends StatelessWidget {
             ],
           ),
           actions: [
+            if (Env.isDemo)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                child: Chip(
+                  label: Text(
+                    S.demoModeChip,
+                    style: TextStyle(fontSize: 12, color: AppColors.brandDark),
+                  ),
+                  backgroundColor: AppColors.brandTint,
+                  side: BorderSide(color: AppColors.outline),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
             IconButton(
               tooltip: S.logout,
               icon: const Icon(Icons.logout_outlined),

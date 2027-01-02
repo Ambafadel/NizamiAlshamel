@@ -8,12 +8,16 @@ import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Env.assertConfigured();
 
-  await Supabase.initialize(
-    url: Env.supabaseUrl,
-    anonKey: Env.supabaseAnonKey,
-  );
+  if (!Env.isDemo) {
+    Env.assertConfigured();
+    await Supabase.initialize(
+      url: Env.supabaseUrl,
+      anonKey: Env.supabaseAnonKey,
+    );
+  }
+  // في الوضع التجريبي لا يُهيَّأ Supabase أصلاً: كل البيانات محلية،
+  // والتطبيق يعمل كاملاً على الجهاز (انظر DemoStockApi).
 
   runApp(const NizamApp());
 }
@@ -41,10 +45,12 @@ class NizamApp extends StatelessWidget {
         builder: (context, child) {
           final media = MediaQuery.of(context);
           return MediaQuery(
-            data: media.copyWith(textScaler: media.textScaler.clamp(
-              minScaleFactor: 0.9,
-              maxScaleFactor: 1.3,
-            )),
+            data: media.copyWith(
+              textScaler: media.textScaler.clamp(
+                minScaleFactor: 0.9,
+                maxScaleFactor: 1.3,
+              ),
+            ),
             child: child ?? const SizedBox.shrink(),
           );
         },

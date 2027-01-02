@@ -2,21 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/api/demo_stock_api.dart';
 import '../../data/api/stock_api.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/dashboard/dashboard_page.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/stock/stock_pages.dart';
+import '../config/env.dart';
+import '../session/app_session.dart';
 
-/// مسارات التطبيق. كل المسارات محمية بجلسة Supabase ما عنا شاشة الدخول.
+/// مسارات التطبيق. كل المسارات محمية بجلسة صالحة ما عدا شاشة الدخول:
+/// جلسة Supabase في الوضع الحقيقي، أو الدخول التجريبي في الوضع المحلي.
 abstract final class AppRouter {
-  static final SupabaseClient _supabase = Supabase.instance.client;
-  static final StockApi api = SupabaseStockApi(_supabase);
+  static final StockApi api = Env.isDemo
+      ? DemoStockApi()
+      : SupabaseStockApi(Supabase.instance.client);
 
   static final GoRouter router = GoRouter(
     initialLocation: '/dashboard',
     redirect: (context, state) {
-      final signedIn = _supabase.auth.currentSession != null;
+      final signedIn = AppSession.isSignedIn;
       final onLogin = state.matchedLocation == '/login';
       if (!signedIn && !onLogin) return '/login';
       if (signedIn && onLogin) return '/dashboard';
@@ -43,7 +48,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: '/lists',
-                builder: (context, state) => const ListsPage(),
+                builder: (context, state) => ListsPage(api: api),
               ),
             ],
           ),
@@ -51,7 +56,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: '/receive',
-                builder: (context, state) => const ReceivePage(),
+                builder: (context, state) => ReceivePage(api: api),
               ),
             ],
           ),
@@ -59,7 +64,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: '/packaging',
-                builder: (context, state) => const PackagingPage(),
+                builder: (context, state) => PackagingPage(api: api),
               ),
             ],
           ),
@@ -67,7 +72,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: '/dispatch',
-                builder: (context, state) => const DispatchPage(),
+                builder: (context, state) => DispatchPage(api: api),
               ),
             ],
           ),

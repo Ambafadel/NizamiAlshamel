@@ -1,0 +1,105 @@
+name: Build APK & Web
+
+# يبني التطبيق كاملاً (Android APK + Web) ويرفع النواتج مرفقاتٍ للتشغيل،
+# فتحصل على رابط تنزيل APK جاهز من صفحة التشغيل (Artifacts) أو من Release.
+on:
+  push:
+    branches:
+      - "main"
+      - "arena/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter 3.27.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      # الـAPK المنشور تجريبي مستقل: DEMO_MODE=true يجعله يعمل فور
+      # التثبيت على الهاتف دون خادم (بيانات محلية محفوظة على الجهاز).
+      - name: Build Android APK (release, demo mode)
+        run: flutter build apk --release --dart-define=DEMO_MODE=true
+
+      - name: Build Web (release, demo mode)
+        run: flutter build web --release --dart-define=DEMO_MODE=true
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/NizamAlshamel-0.2.0.apk
+          cd build/web && zip -qr ../../dist/NizamAlshamel-0.2.0-web.zip . && cd ../..
+          ls -lh dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NizamAlshamel-0.2.0
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      # عند الدفع: نشر Release ثابت الرابط بأحدث APK + نسخة Web،
+      # فيكون رابط التنزيل الدائم:
+      #   https://github.com/Ambafadel/NizamiAlshamel/releases/latest
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.0
+          name: النظام المتكامل 0.2.0
+          draft: false
+          prerelease: false
+          body: |
+            ## النظام المتكامل — إدارة المخزون والمحاسبة
+
+            ### التنزيل
+            - **Android:** نظّم ملف `NizamAlshamel-0.2.0.apk` على هاتفك (يُسمح بالتثبيت من مصادر خارجية عند الحاجة).
+            - **Web:** نزّل `NizamAlshamel-0.2.0-web.zip` وفكّه على أي خادم استاتيكي، أو افتح `index.html` عبر خادم محلي.
+
+            ### الوضع التجريبي
+            هذه النسخة تعمل **فور التثبيت دون خادم**: القوائم والسندات
+            (استلام/تغليف/صرف) والمؤشرات والخلاصة كلها تعمل محلياً وبياناتها
+            محفوظة على الجهاز. لربط Supabase الحقيقي أعد البناء بـ
+            `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
+
+            ### ماذا تعمل النسخة؟
+            - تسجيل دخول OTP (أو دخول تجريبي مباشر في هذه النسخة)
+            - لوحة تحكم بمؤشرات اليوم/الشهر وتنبيهات قابلة للنقر
+            - قوائم الأصناف والمقاسات والعبوات مع إضافة أسماء جديدة
+            - سندات استلام وتغليف وصرف: حفظ مسودة ثم ترحيل، مع ربط تلقائي
+            - رفض الصرف/التغليف عند تجاوز الرصيد المتاح
+            - شاشة خلاصة بالأرصدة (مستلم/مغلف/مصروف/متبقي)
+          files: |
+            dist/NizamAlshamel-0.2.0.apk
+            dist/NizamAlshamel-0.2.0-web.zip
