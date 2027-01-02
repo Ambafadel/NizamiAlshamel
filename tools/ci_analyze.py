@@ -16,14 +16,9 @@ import sys
 
 def main() -> int:
     proc = subprocess.run(
-        [
-            "dart",
-            "analyze",
-            "--format",
-            "machine",
-            "--no-fatal-warnings",
-            "--no-fatal-infos",
-        ],
+        # لا نمرّر --no-fatal-*: بعض إصدارات dart analyze لا تقبلها (usage 64)،
+        # ونقرر القتل هنا بحسب شدة كل تشخيص فيرجع الكود 1 للأخطاء فقط.
+        ["dart", "analyze", "--format", "machine"],
         capture_output=True,
         text=True,
     )
